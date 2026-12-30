@@ -30,6 +30,8 @@ await parLots(sources, 8, async s => {
       const l = lireFlux(await xml(u), s.id, now);
       if (!l.length) throw new Error('aucun article');
       for (const a of l) { const v = connus.get(a.id); a.p = Math.min(a.p ?? now, v?.p ?? Infinity); a.vu = v?.vu ?? now; a.th = theme(a); delete a.cats; tous.set(a.id, a); }
+      const sans = l.filter(a => a.nd); if (sans.length) console.log(`~ ${s.nom} : ${sans.length} articles sans date lisible (« ${sans[0].date.slice(0, 40)} »)`);
+      for (const a of l) delete a.date;
       ok++; break;
     } catch (e) { console.log(`- ${s.nom} : ${u} : ${e.message}`); }
   }

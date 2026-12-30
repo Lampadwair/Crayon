@@ -17,8 +17,6 @@
 {"id":"midilibre","nom":"Midi Libre","type":"Régional","site":"https://www.midilibre.fr","flux":[["https://www.midilibre.fr/rss.xml"]]},
 {"id":"ledauphine","nom":"Le Dauphiné libéré","type":"Régional","site":"https://www.ledauphine.com","flux":[["https://www.ledauphine.com/rss"]]},
 {"id":"dna","nom":"DNA","type":"Régional","site":"https://www.dna.fr","flux":[["https://www.dna.fr/rss"]]},
-{"id":"actufr","nom":"actu.fr","type":"Régional","site":"https://actu.fr","flux":[["https://actu.fr/rss.xml"]]},
-{"id":"lepoint","nom":"Le Point","type":"Magazine","site":"https://www.lepoint.fr","flux":[["https://www.lepoint.fr/24h-infos/rss.xml"]]},
 {"id":"lexpress","nom":"L'Express","type":"Magazine","site":"https://www.lexpress.fr","flux":[["https://www.lexpress.fr/arc/outboundfeeds/rss/alaune.xml","https://www.lexpress.fr/rss/alaune.xml"]]},
 {"id":"nouvelobs","nom":"Le Nouvel Obs","type":"Magazine","site":"https://www.nouvelobs.com","flux":[["https://www.nouvelobs.com/a-la-une/rss.xml"]]},
 {"id":"courrier","nom":"Courrier international","type":"Magazine","site":"https://www.courrierinternational.com","flux":[["https://www.courrierinternational.com/feed/all/rss.xml"]]},
@@ -26,9 +24,7 @@
 {"id":"mediapart","nom":"Mediapart","type":"En ligne","site":"https://www.mediapart.fr","flux":[["https://www.mediapart.fr/articles/feed"]]},
 {"id":"lacroix","nom":"La Croix","type":"National","site":"https://www.la-croix.com","flux":[["https://www.la-croix.com/feeds/rss/site.xml","https://www.la-croix.com/RSS/UNIVERS"]]},
 {"id":"humanite","nom":"L'Humanité","type":"National","site":"https://www.humanite.fr","flux":[["https://www.humanite.fr/feed","https://humanite.fr/rss/actu.rss"]]},
-{"id":"slate","nom":"Slate","type":"En ligne","site":"https://www.slate.fr","flux":[["https://www.slate.fr/rss.xml"]]},
 {"id":"reporterre","nom":"Reporterre","type":"Spécialisé","site":"https://reporterre.net","flux":[["https://reporterre.net/spip.php?page=backend-simple","https://reporterre.net/spip.php?page=backend"]]},
 {"id":"numerama","nom":"Numerama","type":"Spécialisé","site":"https://www.numerama.com","flux":[["https://www.numerama.com/feed/"]]},
-{"id":"capital","nom":"Capital","type":"Spécialisé","site":"https://www.capital.fr","flux":[["https://www.capital.fr/rss"]]},
 {"id":"lequipe","nom":"L'Équipe","type":"Spécialisé","site":"https://www.lequipe.fr","flux":[["https://dwh.lequipe.fr/api/edito/rss?path=/","https://www.lequipe.fr/rss/actu_rss.xml"]]}
 ]

@@ -62,10 +62,10 @@ function sujets({ libre = false } = {}) {
       if (!vus.length) continue;
       const medias = [...new Set(arts.filter(a => P.sources.includes(a.s)).map(a => a.s))];
       const rep = new Set(g.rep.filter(id => vus.some(a => a.id === id) && !det.has(id)));
-      const premier = medias.length > 1 ? arts.filter(a => P.sources.includes(a.s)).at(-1).id : '';
+      const premier = medias.length > 1 ? arts.filter(a => P.sources.includes(a.s) && !a.nd).at(-1)?.id : '';
       // Un média favori ouvre le sujet ; sinon, le plus récent.
-      const tete = vus.find(a => P.favoris.includes(a.s) && !rep.has(a.id)) ?? vus.find(a => !rep.has(a.id)) ?? vus[0];
-      const s = { ...complet, arts: vus, tete, rep, premier, origines: new Set(vus.filter(a => !rep.has(a.id)).map(a => a.s)).size, medias: new Set(vus.map(a => a.s)).size, p: vus[0].p, ...pose(complet) };
+      const tete = vus.find(a => P.favoris.includes(a.s) && !rep.has(a.id)) ?? vus.find(a => !rep.has(a.id) && !a.nd) ?? vus.find(a => !rep.has(a.id)) ?? vus[0];
+      const s = { ...complet, arts: vus, tete, rep, premier, origines: new Set(vus.filter(a => !rep.has(a.id)).map(a => a.s)).size, medias: new Set(vus.map(a => a.s)).size, p: (vus.find(a => !a.nd) ?? vus[0]).p, ...pose(complet) };
       out.push(s);
     }
   }
@@ -75,7 +75,7 @@ const poids = s => s.origines * 2.2 + (s.medias - s.origines) * .3 + (P.favoris.
 const choisi = s => P.themes.includes(s.th) || P.perso.some(m => s.arts.some(a => parle(a, m))) || s.suivi || s.motSuivi || s.origines >= 5;
 const nouveaux = () => sujets({ libre: true }).filter(s => s.suivi || s.motSuivi).flatMap(s => s.arts).filter(a => a.p > depuis);
 
-const etiq = (a, s) => `<span>${ago(a.p)}</span>${a.p > depuis ? '<span class="neuf">Nouveau</span>' : ''}${s?.premier === a.id ? '<span class="fort">Premier à publier</span>' : ''}${s?.rep?.has(a.id) ? `<span class="fort">${a.ag ? 'Reprise ' + esc(a.ag) : 'Texte repris'}</span>` : ''}`;
+const etiq = (a, s) => `<span>${a.nd ? 'repéré ' : ''}${ago(a.p)}</span>${a.p > depuis ? '<span class="neuf">Nouveau</span>' : ''}${s?.premier === a.id ? '<span class="fort">Premier à publier</span>' : ''}${s?.rep?.has(a.id) ? `<span class="fort">${a.ag ? 'Reprise ' + esc(a.ag) : 'Texte repris'}</span>` : ''}`;
 const lien = a => `<a href="${esc(web(a.u))}" target="_blank" rel="noopener noreferrer">${esc(a.t)}</a>`;
 const nom = a => esc(S.get(a.s)?.nom ?? a.nom);
 const estGarde = id => P.gardes.some(a => a.id === id);

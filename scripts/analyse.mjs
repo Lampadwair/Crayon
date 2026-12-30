@@ -16,6 +16,15 @@ export function lien(u) {
   } catch { return ''; }
 }
 const agence = s => s.match(/\b(AFP|Reuters)\b/)?.[1] ?? (/Agence France[- ]Presse/i.test(s) ? 'AFP' : /Associated Press/i.test(s) ? 'AP' : '');
+const MOIS = { jan: 0, fev: 1, mar: 2, avr: 3, mai: 4, juin: 5, juil: 6, aou: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+export function lireDate(brute, u) { // date du flux, même en français ; à défaut, le jour inscrit dans l'adresse
+  const d = Date.parse(brute); if (!isNaN(d)) return { p: d };
+  const m = norm(brute).match(/(\d{1,2})\s+(juin|juil|jan|fev|mar|avr|mai|aou|sep|oct|nov|dec)[a-z]*\.?\s+(\d{4})(?:\D+(\d{1,2})[:h](\d{2}))?\s*(?::\d{2})?\s*([+-]\d{2}):?(\d{2})?/);
+  if (m && m[4]) return { p: Date.UTC(+m[3], MOIS[m[2]], +m[1], +m[4] - +m[6], +m[5]) };
+  const j = u.match(/\b(\d{2})-(\d{2})-(20\d{2})\b/), k = u.match(/\b(20\d{2})\/?(\d{2})\/?(\d{2})\b/);
+  const jour = j ? Date.UTC(+j[3], +j[2] - 1, +j[1], 12) : k ? Date.UTC(+k[1], +k[2] - 1, +k[3], 12) : NaN;
+  return isNaN(jour) ? { p: null, nd: 1 } : { p: null, jour, nd: 1 };
+}
 export function lireFlux(xml, source, now = Date.now()) {
   const out = [];
   for (const m of xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)) {
@@ -23,10 +32,10 @@ export function lireFlux(xml, source, now = Date.now()) {
     const href = x.match(/<link\b(?=[^>]*rel=["']alternate["'])[^>]*href=["']([^"']+)/i)?.[1] ?? x.match(/<link\b[^>]*href=["']([^"']+)/i)?.[1];
     const u = lien(texte(brut(x, 'link')) || decode(href ?? '')), t = couper(texte(brut(x, 'title')), 220);
     if (!u || !t) continue;
-    const d = Date.parse(texte(brut(x, 'pubDate') || brut(x, 'published') || brut(x, 'dc:date') || brut(x, 'updated')));
+    const date = texte(brut(x, 'pubDate') || brut(x, 'published') || brut(x, 'dc:date') || brut(x, 'updated')), { p, jour, nd } = lireDate(date, u);
     const cats = [...x.matchAll(/<category\b([^>]*?)(?:\/>|>([\s\S]*?)<\/category>)/gi)].map(c => c[2] ? texte(c[2]) : decode(c[1].match(/term=["']([^"']+)/)?.[1] ?? '')).join(' ');
     // Extrait volontairement court : l'article se lit chez l'éditeur.
-    out.push({ id: createHash('sha1').update(u).digest('hex').slice(0, 10), s: source, t, d: couper(texte(brut(x, 'description') || brut(x, 'summary')), 160), u, p: isNaN(d) ? null : Math.min(d, now), cats,
+    out.push({ id: createHash('sha1').update(u).digest('hex').slice(0, 10), s: source, t, d: couper(texte(brut(x, 'description') || brut(x, 'summary')), 160), u, p: p ? Math.min(p, now) : jour && now - jour > 24 * 36e5 ? jour : null, ...(nd && { nd, date }), cats,
       ag: agence(texte(brut(x, 'dc:creator') || brut(x, 'author')) + ' ' + texte(brut(x, 'description') || brut(x, 'summary'))) });
   }
   return out;

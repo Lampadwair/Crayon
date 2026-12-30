@@ -7,7 +7,7 @@ process.chdir(join(import.meta.dirname, '..'));
 if (+process.versions.node.split('.')[0] < 20) { console.error('Il faut Node.js 20.11 ou plus récent.'); process.exit(1); }
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
 rmSync('dist', { recursive: true, force: true });
-const r = spawnSync(process.execPath, ['scripts/collecte.mjs'], { stdio: 'inherit', env: { ...process.env, SITE_URL: process.env.SITE_URL ?? 'https://lampadwair.github.io/crayon' } });
+const r = spawnSync(process.execPath, ['scripts/collecte.mjs'], { stdio: 'inherit', env: { ...process.env, SITE_URL: process.env.SITE_URL ?? 'https://lampadwair.github.io/Crayon' } });
 if (r.status) process.exit(r.status);
 if (process.argv.includes('--en-ligne')) {
   const url = git('.', 'remote', 'get-url', 'origin');

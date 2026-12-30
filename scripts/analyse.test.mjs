@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { lireFlux, theme, regrouper, lien } from './analyse.mjs';
+import { lireDate, lireFlux, theme, regrouper, lien } from './analyse.mjs';
 const H = 36e5, now = Date.UTC(2026, 11, 30, 8);
 const a = (id, t, h = 1, d = '', s = id) => ({ id, s, t, d, p: now - h * H, th: 'autre' });
 test('RSS et Atom : entités, balises, liens et dates', () => {
@@ -25,4 +25,11 @@ test("reprises d'agence : la première parution reste l'original", () => {
   const [g] = regrouper([a('1', t, 4, d), a('2', t, 3, d), a('3', 'Valmont : une usine de peinture en feu, les riverains témoignent', 2, 'Récit sur place avec les habitants évacués du quartier voisin.')]);
   assert.equal(g.a.length, 3); assert.deepEqual(g.rep, ['2']);
   assert.equal(lireFlux('<item><title>T</title><link>https://x.fr/a</link><dc:creator>Le Journal avec AFP</dc:creator></item>', 's', now)[0].ag, 'AFP');
+});
+test('dates : française, absente mais dans l’adresse, inconnue', () => {
+  assert.equal(lireDate('mer., 30 déc. 2026 23:12:00 +0100', '').p, Date.UTC(2026, 11, 30, 22, 12));
+  assert.equal(lireDate('mercredi 30 décembre 2026 à 8h05 +01:00', '').p, Date.UTC(2026, 11, 30, 7, 5));
+  assert.equal(lireDate('', 'https://x.fr/a-29-12-2026-ABC.php').jour, Date.UTC(2026, 11, 29, 12));
+  const f = u => lireFlux(`<item><title>t</title><link>${u}</link></item>`, 's', now)[0];
+  assert.equal(f('https://x.fr/a-30-12-2026-A.php').p, null); assert.equal(f('https://x.fr/a-28-12-2026-A.php').p, Date.UTC(2026, 11, 28, 12)); assert.equal(f('https://x.fr/a').nd, 1);
 });

@@ -1,0 +1,92 @@
+// Fonctions pures : lecture des flux, thèmes, regroupement. Aucune IA.
+import { createHash } from 'node:crypto';
+export const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae');
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', eacute: 'é', egrave: 'è', ecirc: 'ê', agrave: 'à', acirc: 'â', ccedil: 'ç', ocirc: 'ô', icirc: 'î', ucirc: 'û', ugrave: 'ù', euml: 'ë', iuml: 'ï', laquo: '«', raquo: '»', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', hellip: '…', ndash: '–', mdash: '—', euro: '€', oelig: 'œ', Eacute: 'É', Agrave: 'À' };
+const chr = n => n > 0 && n < 0x110000 && !(n >= 0xd800 && n < 0xe000) ? String.fromCodePoint(n) : '';
+export const decode = s => s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (m, h, d, n) => h ? chr(parseInt(h, 16)) : d ? chr(+d) : ENT[n] ?? m);
+const texte = s => decode(decode(s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')).replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+const brut = (x, n) => x.match(new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`, 'i'))?.[1] ?? '';
+export const couper = (s, n) => s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '').replace(/[\s,;:.]+$/, '') + '…';
+export function lien(u) {
+  try {
+    const x = new URL(u);
+    if (!/^https?:$/.test(x.protocol)) return '';
+    for (const k of [...x.searchParams.keys()]) if (/^(utm_|xtor|at_|ns_|fbclid|gclid|origine|from$)/i.test(k)) x.searchParams.delete(k);
+    x.hash = ''; return x.href;
+  } catch { return ''; }
+}
+const agence = s => s.match(/\b(AFP|Reuters)\b/)?.[1] ?? (/Agence France[- ]Presse/i.test(s) ? 'AFP' : /Associated Press/i.test(s) ? 'AP' : '');
+export function lireFlux(xml, source, now = Date.now()) {
+  const out = [];
+  for (const m of xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)) {
+    const x = m[2];
+    const href = x.match(/<link\b(?=[^>]*rel=["']alternate["'])[^>]*href=["']([^"']+)/i)?.[1] ?? x.match(/<link\b[^>]*href=["']([^"']+)/i)?.[1];
+    const u = lien(texte(brut(x, 'link')) || decode(href ?? '')), t = couper(texte(brut(x, 'title')), 220);
+    if (!u || !t) continue;
+    const d = Date.parse(texte(brut(x, 'pubDate') || brut(x, 'published') || brut(x, 'dc:date') || brut(x, 'updated')));
+    const cats = [...x.matchAll(/<category\b([^>]*?)(?:\/>|>([\s\S]*?)<\/category>)/gi)].map(c => c[2] ? texte(c[2]) : decode(c[1].match(/term=["']([^"']+)/)?.[1] ?? '')).join(' ');
+    // Extrait volontairement court : l'article se lit chez l'éditeur.
+    out.push({ id: createHash('sha1').update(u).digest('hex').slice(0, 10), s: source, t, d: couper(texte(brut(x, 'description') || brut(x, 'summary')), 160), u, p: isNaN(d) ? null : Math.min(d, now), cats,
+      ag: agence(texte(brut(x, 'dc:creator') || brut(x, 'author')) + ' ' + texte(brut(x, 'description') || brut(x, 'summary'))) });
+  }
+  return out;
+}
+// Ordre = priorité à égalité.
+export const THEMES = [
+  ['faits-divers', 'Faits divers', /faits?-divers|police-justice/, 'meurtre|homicide|tuee?s?|poignard|couteau|fusillade|accident|incendie|noyade|disparition|disparue?|braquage|cambriol|agress|corps sans vie|interpell|garde a vue|suspect|drame|blessee?s?|collision|percut|enlevement|narcotrafic|feminicide'],
+  ['justice', 'Justice', /justice|proces/, 'proces|tribunal|cour d appel|cour d assises|condamn|parquet|procureur|mise? en examen|juges?|avocat|peine|prison|verdict|plainte|perquisition|relax'],
+  ['politique', 'Politique', /politique|elections?|gouvernement/, 'ministre|senat|assemblee nationale|depute|elysee|matignon|premier ministre|election|presidentielle|municipales|gouvernement|motion de censure|projet de loi|macron|parti socialiste|lfi|rn'],
+  ['international', 'International', /international|monde(?!\.)|europe|afrique|ameriques?|asie|moyen-orient|proche-orient/, 'ukraine|russie|gaza|israel|etats unis|trump|chine|iran|syrie|onu|otan|kiev|moscou|union europeenne|bruxelles'],
+  ['economie', 'Économie', /economie|entreprises?|bourse|argent|conso(mmation)?|emploi|immobilier/, 'inflation|entreprise|bourse|cac 40|salaire|emploi|chomage|budget|croissance|impot|banque|pouvoir d achat|licenciement|usine'],
+  ['societe', 'Société', /societe|education|logement|religion|famille/, 'ecole|lycee|enseignant|greve|manifestation|logement|immigration|retraite|discrimination|jeunes'],
+  ['environnement', 'Environnement', /environnement|planete|climat|ecologie|meteo|biodiversite/, 'climat|meteo|canicule|inondation|secheresse|pollution|biodiversite|pesticide|vigilance orange|vigilance rouge|tempete|neige|nucleaire'],
+  ['sante', 'Santé', /sante|medecine/, 'hopital|medecin|vaccin|epidemie|grippe|covid|cancer|patients?|medicament|maladie|soignants?'],
+  ['sciences', 'Sciences et tech', /sciences?|tech(nologies?|no)?|high-tech|numerique|pixels|espace/, 'intelligence artificielle|chercheurs|nasa|fusee|satellite|smartphone|cyberattaque|google|apple|openai|reseaux sociaux'],
+  ['culture', 'Culture', /cultures?|cinema|musique|livres|arts|medias?|series|people|television/, 'film|cinema|album|concert|festival|roman|exposition|musee|acteur|actrice|chanteu|theatre|serie'],
+  ['sport', 'Sport', /sports?|football|rugby|tennis|cyclisme|ligue-1/, 'match|football|ligue 1|psg|rugby|tennis|coupe du monde|entraineur|buteur|championnat|jeux olympiques|top 14|ligue des champions']
+].map(([id, nom, url, mots]) => ({ id, nom, url, mots: new RegExp(`\\b(?:${mots})`, 'g') }));
+export function theme(a) {
+  let chemin = ''; try { chemin = norm(decodeURIComponent(new URL(a.u).pathname)); } catch { /* adresse illisible */ }
+  const dossiers = chemin.split('/').slice(1, -1).join(' / ');
+  for (const T of THEMES) if (T.url.test(dossiers)) return T.id;
+  const cats = norm(a.cats ?? '').replace(/\s+/g, '-');
+  for (const T of THEMES) if (cats && T.url.test(cats)) return T.id;
+  const n = (norm(a.t) + ' . ' + norm(a.t) + ' . ' + norm(a.d)).replace(/[^a-z0-9.]+/g, ' ');
+  let best = 'autre', max = 1;
+  for (const T of THEMES) { const k = (n.match(T.mots) ?? []).length; if (k > max) { max = k; best = T.id; } }
+  return best;
+}
+const VIDES = new Set('au aux avec ce ces cet cette dans de des du elle elles en et eux il ils je la le les leur leurs lui ma mais me meme mes mon ne nos notre nous on ou par pas pour qu que qui sa se ses son sur ta te tes toi ton tu un une vos votre vous est ete etre sont sera ont avait fait faire comme plus moins tout tous toute toutes apres avant entre depuis selon sans sous vers chez contre pendant face lors dont ou quand comment pourquoi quel quelle quels quelles ans jour jours annee annees mois heure heures semaine lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre france francais francaise direct video videos photo photos info infos live dit va peut deux trois quatre cinq six sept huit dix premier premiere nouveau nouvelle nouveaux nouvelles grand grande tres aussi encore deja ici cela ca voici voila faut doit etait avoir aura mort homme femme'.split(' '));
+export const mots = s => [...new Set(norm(s).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => w.length > 2 && !VIDES.has(w) && !/^\d{1,2}$/.test(w)).map(w => w.length > 4 ? w.replace(/(es|s|x|e)$/, '') : w))];
+export function regrouper(arts, { seuil = .3, moyenne = .2, heures = 36 } = {}) {
+  const tri = [...arts].sort((a, b) => a.p - b.p), N = tri.length, df = new Map();
+  const T = tri.map(a => mots(a.t)), D = tri.map(a => mots(a.t + ' ' + a.d));
+  for (const d of D) for (const w of d) df.set(w, (df.get(w) ?? 0) + 1);
+  const V = D.map((d, i) => { const t = new Set(T[i]), v = new Map(); let n = 0; for (const w of d) { const x = Math.log(1 + N / df.get(w)) * (t.has(w) ? 2 : .7); v.set(w, x); n += x * x; } n = Math.sqrt(n) || 1; for (const [w, x] of v) v.set(w, x / n); return v; });
+  const sim = (a, b) => { let s = 0; const [p, g] = V[a].size < V[b].size ? [V[a], V[b]] : [V[b], V[a]]; for (const [w, x] of p) s += x * (g.get(w) ?? 0); return s; };
+  const index = new Map(), groupe = [], G = [], frequent = Math.max(12, N * .04);
+  for (let i = 0; i < N; i++) {
+    const commun = new Map();
+    for (const w of T[i]) if (df.get(w) <= frequent) for (const j of index.get(w) ?? []) if (tri[i].p - tri[j].p < heures * 36e5) commun.set(j, (commun.get(j) ?? 0) + 1);
+    const cand = new Map();
+    for (const [j, n] of commun) if (n >= 2) { const s = sim(i, j); if (s >= seuil && s > (cand.get(groupe[j]) ?? 0)) cand.set(groupe[j], s); }
+    let choix = -1, max = 0;
+    for (const [g, s] of cand) { const m = G[g].reduce((t, j) => t + sim(i, j), 0) / G[g].length; if (m >= moyenne && s + m > max) { max = s + m; choix = g; } }
+    if (choix < 0) { choix = G.length; G.push([]); }
+    G[choix].push(i); groupe[i] = choix;
+    for (const w of T[i]) index.has(w) ? index.get(w).push(i) : index.set(w, [i]);
+  }
+  return G.map(g => {
+    const n = new Map(), th = new Map();
+    for (const i of g) { for (const w of T[i]) n.set(w, (n.get(w) ?? 0) + Math.log(1 + N / df.get(w))); const t = tri[i].th; th.set(t, (th.get(t) ?? 0) + (t === 'autre' ? .1 : 1)); }
+    const haut = m => [...m].sort((a, b) => b[1] - a[1]);
+    // Reprises : une même agence citée, ou des textes presque identiques d'un média à l'autre.
+    const rep = [];
+    g.forEach((i, n) => { for (const j of g.slice(0, n)) if (tri[i].s !== tri[j].s) {
+      const x = new Set(D[i]), y = new Set(D[j]), k = [...x].filter(w => y.has(w)).length;
+      if ((tri[i].ag && tri[i].ag === tri[j].ag) || (k >= 5 && k / (x.size + y.size - k) >= .6)) { rep.push(tri[i].id); break; }
+    } });
+    // Identifiant du premier article : il reste le même d'une collecte à l'autre.
+    return { id: tri[g[0]].id, th: haut(th)[0][0], cles: haut(n).slice(0, 6).map(x => x[0]), a: g.map(i => tri[i].id).reverse(), rep };
+  });
+}

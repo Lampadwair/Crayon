@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   collecte:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +30,7 @@ jobs:
           path: dist
   en-ligne:
     needs: collecte
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     environment:
       name: github-pages

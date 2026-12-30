@@ -5,7 +5,7 @@ L'actu regroupée par sujet, à partir des flux RSS publics des médias. Sans IA
 ## Fonctionnement
 
 - GitHub Actions lit les flux trois fois par heure, de 4 h à 22 h UTC, regroupe les articles et met le site en ligne.
-- Le site n'affiche que le titre, un court extrait et un lien vers l'éditeur. Les articles expirent après 72 h et ne sont jamais enregistrés dans le dépôt.
+- Le site n'affiche que le titre, un court extrait et un lien vers l'éditeur. Les articles expirent après 72 h et ne sont pas enregistrés dans la branche principale.
 - Les choix de la lectrice (thèmes, médias, sujets suivis, articles gardés) restent dans son navigateur.
 
 ## Ajouter une source
@@ -17,7 +17,10 @@ Vérifier les conditions d'utilisation du flux avant de l'ajouter : certains son
 ## En local
 
     node --test
-    node scripts/collecte.mjs   # écrit dist/
+    node scripts/publier.mjs              # collecte puis aperçu sur http://localhost:8080
+    node scripts/publier.mjs --en-ligne   # collecte puis envoi sur la branche gh-pages
+
+La branche `gh-pages` ne contient que la dernière édition, remplacée à chaque envoi.
 
 ## À savoir
 

@@ -1,7 +1,9 @@
 // Lit les flux publics, regroupe, et écrit dist/. Les articles ne sont jamais enregistrés dans le dépôt.
 import { readFile, writeFile, mkdir, cp } from 'node:fs/promises';
 import { lireFlux, theme, regrouper, norm, THEMES } from './analyse.mjs';
-const SITE = process.env.SITE_URL ?? '', HEURES = 72, now = Date.now();
+// Chez Cloudflare Pages, CF_PAGES_URL vaut https://<déploiement>.<projet>.pages.dev : on en tire l'adresse stable.
+const cf = process.env.CF_PAGES_URL ? 'https://' + new URL(process.env.CF_PAGES_URL).host.split('.').slice(-3).join('.') : '';
+const SITE = process.env.SITE_URL || cf, HEURES = 72, now = Date.now();
 const UA = `Crayon/1.0 (lecteur RSS personnel${SITE ? '; +' + SITE : ''})`;
 const sources = JSON.parse(await readFile(process.env.SOURCES ?? 'sources.json', 'utf8'));
 async function get(url, max = 6e6) {

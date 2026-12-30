@@ -3,13 +3,13 @@ const $ = (s, r = document) => r.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim();
 const MIN = 6e4, H = 60 * MIN, CLE = 'crayon-v1';
-const DEFAUT = { pret: false, themes: [], sources: [], favoris: [], mots: [], muets: [], suivis: [], masques: [], detaches: [], gardes: [], win: 1440, alertes: false, vu: 0, alerte: 0 };
+const DEFAUT = { pret: false, themes: [], perso: [], sources: [], favoris: [], mots: [], muets: [], suivis: [], masques: [], detaches: [], gardes: [], win: 1440, alertes: false, vu: 0, alerte: 0 };
 const web = u => /^https?:\/\//i.test(u) ? u : '#';
 
 function propre(x) { // réglages lus ou importés : on ne garde que les formes attendues
   const p = { ...DEFAUT }, txt = (l, n = 200) => Array.isArray(l) ? l.filter(v => typeof v === 'string' && v.length < 200).slice(0, n) : [];
   if (!x || typeof x !== 'object') return p;
-  for (const k of ['themes', 'sources', 'favoris', 'mots', 'muets']) p[k] = txt(x[k]);
+  for (const k of ['themes', 'perso', 'sources', 'favoris', 'mots', 'muets']) p[k] = txt(x[k]);
   p.detaches = txt(x.detaches, 1000);
   for (const k of ['suivis', 'masques']) p[k] = (Array.isArray(x[k]) ? x[k] : []).filter(s => s && typeof s.nom === 'string').slice(0, 200).map(s => ({ nom: s.nom.slice(0, 240), ids: txt(s.ids, 400), cles: txt(s.cles, 6), le: +s.le || Date.now() }));
   p.gardes = (Array.isArray(x.gardes) ? x.gardes : []).filter(a => a && typeof a.t === 'string' && typeof a.id === 'string').slice(0, 500).map(a => ({ id: a.id, s: String(a.s), nom: String(a.nom ?? ''), t: a.t.slice(0, 240), d: String(a.d ?? '').slice(0, 200), u: web(String(a.u)), p: +a.p || 0 }));
@@ -26,7 +26,7 @@ if (location.hash.startsWith('#r=')) {
 }
 
 let D = null, A = new Map(), S = new Map(), erreur = false;
-const V = { vue: 'tout', source: '', q: '', autre: false, n: 45, u: 1, ouverts: new Set(), max: 30, hors: false, page: '', etape: 0 };
+const V = { vue: 'tout', source: '', q: '', autre: false, n: 45, u: 1, ouverts: new Set(), max: 30, hors: false, ajout: false, page: '', etape: 0 };
 const depuis = P.vu || Date.now(); // première visite : rien n'est « nouveau »
 
 const ago = p => { const m = Math.max(1, Math.round((Date.now() - p) / MIN)); if (m < 60) return `il y a ${m}\u00a0min`; const h = Math.floor(m / 60), r = m % 60; return h < 3 && r ? `il y a ${h}\u00a0h\u00a0${String(r).padStart(2, '0')}` : m < 1440 ? `il y a ${Math.round(m / 60)}\u00a0h` : `il y a ${Math.round(m / 1440)}\u00a0j`; };
@@ -45,6 +45,8 @@ const COCHE = '<span class="coche"><svg aria-hidden="true" width="14" height="14
 // Un sujet change un peu à chaque collecte : on le reconnaît à ses articles, sinon à ses mots.
 const meme = (r, s) => s.arts.some(a => r.ids.includes(a.id)) || (r.cles.length >= 4 && s.cles.filter(c => r.cles.includes(c)).length >= 4);
 const contient = (a, m) => { const n = norm(m); return n && ` ${norm(a.t + ' ' + a.d)} `.includes(` ${n} `); };
+// Sujet ajouté à la main : tous ses mots doivent apparaître, au singulier ou au pluriel.
+const parle = (a, sujet) => { const l = norm(sujet).split(' ').filter(w => w.length > 2 || /\d/.test(w)), t = ` ${norm(a.t + ' ' + a.d)} `; return l.length ? l.every(w => w.length > 4 ? t.includes(' ' + w.replace(/(es|s|x)$/, '')) : t.includes(` ${w} `)) : contient(a, sujet); };
 const fiche = s => ({ nom: s.tete.t, ids: s.arts.map(a => a.id), cles: s.cles, le: Date.now() });
 const pose = s => ({ suivi: P.suivis.some(r => meme(r, s)), motSuivi: P.mots.find(m => s.arts.some(a => contient(a, m))) });
 
@@ -70,7 +72,7 @@ function sujets({ libre = false } = {}) {
   return out;
 }
 const poids = s => s.origines * 2.2 + (s.medias - s.origines) * .3 + (P.favoris.includes(s.tete.s) ? 1.2 : 0) + (s.suivi || s.motSuivi ? 2 : 0) - (Date.now() - s.p) / H * .22;
-const choisi = s => P.themes.includes(s.th) || s.suivi || s.motSuivi || s.origines >= 5;
+const choisi = s => P.themes.includes(s.th) || P.perso.some(m => s.arts.some(a => parle(a, m))) || s.suivi || s.motSuivi || s.origines >= 5;
 const nouveaux = () => sujets({ libre: true }).filter(s => s.suivi || s.motSuivi).flatMap(s => s.arts).filter(a => a.p > depuis);
 
 const etiq = (a, s) => `<span>${ago(a.p)}</span>${a.p > depuis ? '<span class="neuf">Nouveau</span>' : ''}${s?.premier === a.id ? '<span class="fort">Premier à publier</span>' : ''}${s?.rep?.has(a.id) ? `<span class="fort">${a.ag ? 'Reprise ' + esc(a.ag) : 'Texte repris'}</span>` : ''}`;
@@ -126,16 +128,16 @@ function hub() {
 
 function onboarding() {
   const e = V.etape; let c, ok = true;
-  if (e === 0) { ok = P.themes.length > 0; c = `<h1>Quels sujets suivez-vous ?</h1><p>Ils composent votre édition. Un sujet repris par cinq médias ou plus s'affichera quand même.</p><div class="choix">${D.themes.map(t => `<button data-a="theme" data-id="${t.id}" aria-pressed="${P.themes.includes(t.id)}">${esc(t.nom)}</button>`).join('')}</div>`; }
+  if (e === 0) { ok = P.themes.length + P.perso.length > 0; c = `<h1>Quels sujets suivez-vous ?</h1><p>Ils composent votre édition. Un sujet repris par cinq médias ou plus s'affichera quand même.</p><div class="choix">${D.themes.map(t => `<button data-a="theme" data-id="${t.id}" aria-pressed="${P.themes.includes(t.id)}">${esc(t.nom)}</button>`).join('')}${P.perso.map(m => `<button data-a="retire" data-k="perso" data-id="${esc(m)}" aria-pressed="true" aria-label="Retirer ${esc(m)}">${esc(m)} ×</button>`).join('')}<button data-a="autresujet" aria-expanded="${V.ajout}">+ Autre</button></div>${V.ajout ? `<h2>Votre sujet</h2>${champMots('perso', 'Ex. logement social, SNCF')}<p style="margin-top:10px;color:var(--mut);font-size:.9375rem">Séparez plusieurs sujets par des virgules. Les articles qui en parlent entrent dans votre édition.</p>` : ''}`; }
   if (e === 1) { ok = P.sources.length > 0; c = `<h1>Quels médias lisez-vous ?</h1><p>« Priorité » place les articles de ce média en tête des sujets.</p>${[...new Set(D.sources.map(s => s.type))].map(t => `<h2>${esc(t)}</h2>${D.sources.filter(s => s.type === t).map(s => { const o = P.sources.includes(s.id), f = P.favoris.includes(s.id); return `<div class="media"><button data-a="source" data-id="${s.id}" aria-pressed="${o}">${logo(s.id, 44)}<span>${esc(s.nom)}</span>${COCHE}</button><button class="pill ${f ? 'noir' : 'gris'}" data-a="favori" data-id="${s.id}" aria-pressed="${f}" aria-label="Priorité : ${esc(s.nom)}">Priorité</button></div>`; }).join('')}`).join('')}`; }
   if (e === 2) c = `<h1>Des mots à surveiller ?</h1><p>Un nom, un lieu, une affaire. Les articles qui les contiennent iront dans « Suivis ». Vous pouvez passer cette étape.</p>${champMots('mots', 'Ex. narcotrafic, Marseille')}<h2>Et des mots à masquer ?</h2>${champMots('muets', 'Ex. horoscope, mercato')}`;
   return `<div class="ob"><div class="pas" role="img" aria-label="Étape ${e + 1} sur 3">${[0, 1, 2].map(i => `<i class="${i <= e ? 'ok' : ''}"></i>`).join('')}</div>${c}</div><div class="barre"><div>${e ? '<button class="pill gris" style="min-height:52px;border-radius:26px" data-a="recule">Retour</button>' : ''}<button class="noir pill" data-a="avance"${ok ? '' : ' disabled style="opacity:.4"'}>${e === 2 ? 'Voir mon édition' : e ? `Continuer avec ${pl(P.sources.length, 'média')}` : 'Continuer'}</button></div></div>`;
 }
-const champMots = (k, ph) => `<form class="mots" data-mots="${k}"><label class="vh" for="m-${k}">${k === 'mots' ? 'Mot à suivre' : 'Mot à masquer'}</label><input class="champ" id="m-${k}" maxlength="60" autocomplete="off" placeholder="${ph}"><button class="pill gris" style="min-height:52px;border-radius:26px">Ajouter</button></form><div class="jetons">${P[k].map(m => `<button class="pill noir" data-a="retire" data-k="${k}" data-id="${esc(m)}" aria-label="Retirer ${esc(m)}">${esc(m)} ×</button>`).join('')}</div>`;
+const champMots = (k, ph) => `<form class="mots" data-mots="${k}"><label class="vh" for="m-${k}">${{ mots: 'Mot à suivre', muets: 'Mot à masquer', perso: 'Sujet à ajouter' }[k]}</label><input class="champ" id="m-${k}" maxlength="60" autocomplete="off" placeholder="${ph}"><button class="pill gris" style="min-height:52px;border-radius:26px">Ajouter</button></form><div class="jetons">${(k === 'perso' ? [] : P[k]).map(m => `<button class="pill noir" data-a="retire" data-k="${k}" data-id="${esc(m)}" aria-label="Retirer ${esc(m)}">${esc(m)} ×</button>`).join('')}</div>`;
 function reglages() {
   const liste = (k, t, v) => `<h2>${t}</h2>${P[k].length ? P[k].map((s, i) => `<div class="regl"><span style="flex:1;min-width:200px">${esc(s.nom)}</span><button class="pill gris" data-a="oublie" data-k="${k}" data-id="${i}">${k === 'suivis' ? 'Ne plus suivre' : 'Réafficher'}</button></div>`).join('') : `<p style="color:var(--mut)">${v}</p>`}`;
   return `<div class="ob"><button class="pill gris" data-a="ferme">Retour à l'actu</button><h1>Réglages</h1>
-<div class="regl"><div><b>Thèmes et médias</b><p>${pl(P.themes.length, 'thème')}, ${pl(P.sources.length, 'média')}, dont ${P.favoris.length} en priorité</p></div><button class="pill noir" data-a="refaire">Modifier</button></div>
+<div class="regl"><div><b>Thèmes et médias</b><p>${pl(P.themes.length + P.perso.length, 'thème')}, ${pl(P.sources.length, 'média')}, dont ${P.favoris.length} en priorité</p></div><button class="pill noir" data-a="refaire">Modifier</button></div>
 <div class="regl"><div><b>Alertes sur les sujets suivis</b><p>${'Notification' in window ? Notification.permission === 'denied' ? 'Bloquées par ce navigateur. Autorisez-les dans ses réglages.' : 'Seulement pour vos sujets et mots suivis, tant que Crayon est ouvert, même en arrière-plan. App fermée, rien n\'arrive.' : 'Sur iPhone, ajoutez d\'abord Crayon à l\'écran d\'accueil.'}</p></div>${'Notification' in window && Notification.permission !== 'denied' ? `<button class="pill ${P.alertes ? 'noir' : 'gris'}" data-a="alertes" aria-pressed="${P.alertes}">${P.alertes ? 'Activées' : 'Activer'}</button>` : ''}</div>
 <div class="regl"><div><b>Utiliser sur un autre appareil</b><p>Copie un lien contenant vos réglages et vos listes. Toute personne qui l'ouvre peut les lire.</p></div><button class="pill gris" data-a="partage">Copier le lien</button></div>
 <h2>Mots suivis</h2>${champMots('mots', 'Ex. narcotrafic')}<h2>Mots masqués</h2>${champMots('muets', 'Ex. mercato')}
@@ -198,6 +200,7 @@ function menu(b, id) {
 const ACT = {
   theme: id => { P.themes = inverse(P.themes, id); }, favori: id => { P.favoris = inverse(P.favoris, id); if (!P.sources.includes(id)) P.sources.push(id); },
   source: id => { const av = [P.sources, P.favoris], o = P.sources.includes(id); P.sources = inverse(P.sources, id); if (o) P.favoris = P.favoris.filter(x => x !== id); if (V.source === id) V.source = ''; if (P.pret) toast(`${S.get(id)?.nom} ${o ? 'retiré' : 'ajouté'}`, () => { [P.sources, P.favoris] = av; }); },
+  autresujet: () => { V.ajout = !V.ajout; },
   avance: () => { if (V.etape < 2) V.etape++; else { P.pret = true; V.etape = 0; } scrollTo(0, 0); }, recule: () => { V.etape--; scrollTo(0, 0); },
   retire: (id, b) => { P[b.dataset.k] = P[b.dataset.k].filter(m => m !== id); }, oublie: (id, b) => { P[b.dataset.k].splice(+id, 1); },
   vue: id => { V.vue = id; V.max = 30; scrollTo(0, 0); }, win: id => { P.win = +id; V.autre = false; V.max = 30; }, autre: () => { V.autre = true; P.win = Math.max(1, V.n * V.u); },
@@ -222,6 +225,7 @@ document.addEventListener('click', async e => {
   if (a === 'menu') return menu(b, id);
   const f = F.contains(b); fermeMenu(true);
   await ACT[a](id, b); maj();
+  if (a === 'autresujet' && V.ajout) $('#m-perso').focus();
   if (f && ouverte && a !== 'fermef') { const s = a === 'detache' && !trouve(ouverte) ? null : ouverte; s ? feuille(s) : fermer(); }
 });
 document.addEventListener('submit', e => { const f = e.target.closest('[data-mots]'); e.preventDefault(); if (!f) return; const k = f.dataset.mots, l = $('input', f).value.split(',').map(x => x.trim().slice(0, 60)).filter(x => norm(x).length > 1); P[k] = [...new Set([...P[k], ...l])]; maj(); });

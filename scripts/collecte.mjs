@@ -62,3 +62,7 @@ await writeFile('dist/data.json', JSON.stringify({
 }));
 console.log(`\n${articles.length} articles, ${sujets.length} sujets dont ${sujets.filter(s => s.a.length > 1).length} regroupés.`);
 console.log(`Sans rubrique : ${articles.filter(a => a.th === 'autre').length}. Logos : ${Object.keys(logos).length}. Sources muettes : ${sources.filter(s => !etat[s.id]).map(s => s.nom).join(', ') || 'aucune'}.`);
+if (process.env.DIAGNOSTIC === 'true') { // titres publics seulement, pour régler le regroupement
+  const g = new Map(sujets.flatMap((s, i) => s.a.map(id => [id, i])));
+  for (const a of articles) console.log('@@' + JSON.stringify([a.id, a.s, Math.round((now - a.p) / 6e4), a.nd ?? 0, a.th, g.get(a.id), a.t]));
+}

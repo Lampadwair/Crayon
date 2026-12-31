@@ -1,7 +1,7 @@
 :root{--bg:#fff;--pan:#fff;--ink:#111;--mut:#5f5f64;--txt:#3b3b40;--sur:#efeff2;--lig:#dcdce0;--rou:#c1270a;--bar:#f0603c;color-scheme:light dark}
 @media(prefers-color-scheme:dark){:root{--bg:#151517;--pan:#212125;--ink:#f3f3f5;--mut:#a9a9b1;--txt:#cfcfd6;--sur:#2a2a2f;--lig:#38383e;--rou:#ff8f76;--bar:#f0704f}}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}
+body{margin:0;-webkit-tap-highlight-color:transparent;background:var(--bg);color:var(--ink);font:1.0625rem/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}
 h1,h2,h3,p{margin:0}a{color:inherit;text-decoration:none}@media(hover:hover){a:hover{color:var(--rou)}}
 h1{font-size:clamp(1.9rem,4.4vw,3rem);line-height:1.05;letter-spacing:-.035em}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;transition:transform .1s ease-out}button:active{transform:scale(.96)}

@@ -72,7 +72,8 @@ function calcule({ libre = false, tous = false }) {
       const rep = new Set(g.rep.filter(id => vus.some(a => a.id === id) && !det.has(id)));
       const premier = medias.length > 1 ? arts.filter(a => mien(a) && !a.nd).at(-1)?.id : '';
       // Un média favori ouvre le sujet ; sinon, le plus récent.
-      const tete = vus.find(a => P.favoris.includes(a.s) && !rep.has(a.id)) ?? vus.find(a => !rep.has(a.id) && !a.nd) ?? vus.find(a => !rep.has(a.id)) ?? vus[0];
+      // Titre affiché : un média favori, sinon l'article le plus représentatif, jamais un direct ou une rediffusion s'il y a mieux.
+      const bon = a => !/^\W*(en )?(replay|direct|vid[ée]o)\b/i.test(a.t), tete = vus.find(a => P.favoris.includes(a.s) && !rep.has(a.id) && bon(a)) ?? (vus.length > 3 ? vus.find(a => a.id === g.t && bon(a)) : null) ?? vus.find(a => !rep.has(a.id) && !a.nd && bon(a)) ?? vus.find(bon) ?? vus.find(a => !rep.has(a.id)) ?? vus[0];
       const s = { ...complet, arts: vus, tete, rep, premier, origines: new Set(vus.filter(a => !rep.has(a.id)).map(a => a.s)).size, medias: new Set(vus.map(a => a.s)).size, p: (vus.find(a => !a.nd) ?? vus[0]).p, ...pose(complet) };
       out.push(s);
     }
@@ -323,7 +324,7 @@ async function charger() {
   try {
     const r = await fetch(`data.json?t=${Math.floor(Date.now() / 6e4)}`, { cache: 'no-store' }); if (!r.ok) throw 0;
     const d = await r.json(), change = !D || d.maj !== D.maj; erreur = false; if (!change) return;
-    D = d; A = new Map(d.articles.map(a => [a.id, a])); S = new Map(d.sources.map(s => [s.id, s])); memo = {}; mesurer();
+    D = d; for (const a of d.articles) { a.t = a.t.replace(/ (?=[:;?!»])/g, '\u00a0').replace(/« /g, '«\u00a0'); } A = new Map(d.articles.map(a => [a.id, a])); S = new Map(d.sources.map(s => [s.id, s])); memo = {}; mesurer();
     if (importe && confirm('Remplacer les réglages de cet appareil par ceux du lien ?')) { P = importe; garder(); } importe = null;
     for (const r of P.suivis) { const s = sujetsBruts().find(x => meme(r, x)); if (s) r.ids = [...new Set([...s.arts.map(a => a.id), ...r.ids])].slice(0, 400); }
     // On ne redessine pas sous les doigts de quelqu'un qui écrit ou lit un panneau.

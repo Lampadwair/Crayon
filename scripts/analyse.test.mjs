@@ -33,3 +33,15 @@ test('dates : française, absente mais dans l’adresse, inconnue', () => {
   const f = u => lireFlux(`<item><title>t</title><link>${u}</link></item>`, 's', now)[0];
   assert.equal(f('https://x.fr/a-30-12-2026-A.php').p, null); assert.equal(f('https://x.fr/a-28-12-2026-A.php').p, Date.UTC(2026, 11, 28, 12)); assert.equal(f('https://x.fr/a').nd, 1);
 });
+
+test('deux décisions de la même institution restent deux sujets', () => {
+  const t = Date.UTC(2026, 11, 30, 12), L = ["Le Conseil constitutionnel valide l'essentiel de la loi élargissant l'indemnisation des victimes des essais nucléaires", "Indemnisation des victimes des essais nucléaires : l'essentiel de la loi validé par le Conseil constitutionnel", "Le Conseil constitutionnel valide l'essentiel du budget de l'État et de la Sécu, mais censure la taxe lapin", "Budget de la Sécu : le Conseil constitutionnel valide l'essentiel du texte mais retoque la taxe lapin"];
+  const bruit = Array.from({ length: 60 }, (_, i) => `Autre${i} nouvelle${i} locale${i}`);
+  const g = regrouper([...L, ...bruit].map((x, i) => ({ id: 'a' + i, s: 's' + i, t: x, d: '', p: t + i, th: 'politique' }))).filter(g => g.a.length > 1).map(g => [...g.a].sort().join());
+  assert.deepEqual(g.sort(), ['a0,a1', 'a2,a3']);
+});
+test('un flux piégé est lu en temps borné', () => {
+  const t = performance.now();
+  for (const x of ['<item>' + '<link '.repeat(80000), '<item>'.repeat(80000), '<item>' + '<![CDATA['.repeat(80000), '<item><title>' + '<'.repeat(300000)]) lireFlux(x, 'x');
+  assert.ok(performance.now() - t < 2000);
+});

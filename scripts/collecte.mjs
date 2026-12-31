@@ -6,12 +6,23 @@ const cf = process.env.CF_PAGES_URL ? 'https://' + new URL(process.env.CF_PAGES_
 const SITE = process.env.SITE_URL || cf, HEURES = 72, now = Date.now();
 const UA = `Crayon/1.0 (lecteur RSS personnel${SITE ? '; +' + SITE : ''})`;
 const sources = JSON.parse(await readFile(process.env.SOURCES ?? 'sources.json', 'utf8'));
+const LOCAL = process.env.ESSAI_LOCAL === '1'; // tests seulement
+function adressePublique(u) { // HTTPS et vrai nom de domaine : ni adresse IP, ni machine interne
+  const x = new URL(u); if (LOCAL && x.hostname === 'localhost') return true;
+  return x.protocol === 'https:' && !x.port && /^([a-z0-9-]+\.)+[a-z][a-z0-9-]*$/i.test(x.hostname) && !/\.(local|internal|localhost|lan|home|arpa)$/i.test(x.hostname);
+}
 async function get(url, max = 6e6) {
-  const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/rss+xml, application/xml, text/xml, */*;q=.5' }, signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const b = Buffer.from(await r.arrayBuffer());
-  if (b.length > max) throw new Error('fichier trop lourd');
-  return { b, type: r.headers.get('content-type') ?? '', url: r.url };
+  const signal = AbortSignal.timeout(15000);
+  for (let saut = 0; saut < 6; saut++) {
+    if (!adressePublique(url)) throw new Error('adresse refusée');
+    const r = await fetch(url, { redirect: 'manual', headers: { 'user-agent': UA, accept: 'application/rss+xml, application/xml, text/xml, */*;q=.5' }, signal });
+    if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { await r.body?.cancel(); url = new URL(r.headers.get('location'), url).href; continue; }
+    if (!r.ok) { await r.body?.cancel(); throw new Error('HTTP ' + r.status); }
+    const morceaux = []; let n = 0;
+    for await (const m of r.body) { n += m.length; if (n > max) throw new Error('fichier trop lourd'); morceaux.push(m); }
+    return { b: Buffer.concat(morceaux), type: r.headers.get('content-type') ?? '', url };
+  }
+  throw new Error('trop de redirections');
 }
 async function xml(url) {
   const { b, type } = await get(url);

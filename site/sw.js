@@ -1,5 +1,5 @@
 // Dernière édition lisible hors connexion. Le réseau passe toujours en premier.
-const C = 'crayon-1';
+const C = 'crayon-2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('crayon-') && x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {

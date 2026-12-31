@@ -29,8 +29,10 @@ let D = null, A = new Map(), S = new Map(), erreur = false;
 const V = { vue: 'essentiel', th: '', srcs: false, visite: false, rang: 'repris', source: '', q: '', autre: false, n: 45, u: 1, ouverts: new Set(), max: 30, hors: false, ajout: false, page: '', etape: 0 };
 if (self !== top) document.documentElement.hidden = true; // pas d'affichage dans la page d'un autre site
 // Une nouvelle visite commence après 30 minutes d'absence : recharger la page n'efface pas les « Nouveau ».
-if (P.vu && Date.now() - P.vu > 30 * MIN) { P.ref = P.vu; garder(); }
-const depuis = P.ref || Date.now();
+// Sur iPhone l'app reste en mémoire des jours : on refait donc ce calcul à chaque retour, pas seulement au chargement.
+let depuis = 0;
+function visite() { if (P.vu && Date.now() - P.vu > 30 * MIN) { P.ref = P.vu; P.vu = 0; garder(); } depuis = P.ref || depuis || Date.now(); }
+visite();
 const neuf = a => (a.nd ? a.vu : a.p) > depuis;
 
 const ago = p => { const m = Math.max(1, Math.round((Date.now() - p) / MIN)); if (m < 60) return `il y a ${m}\u00a0min`; const h = Math.floor(m / 60), r = m % 60; return h < 3 && r ? `il y a ${h}\u00a0h\u00a0${String(r).padStart(2, '0')}` : m < 1440 ? `il y a ${Math.round(m / 60)}\u00a0h` : `il y a ${Math.round(m / 1440)}\u00a0j`; };
@@ -328,13 +330,19 @@ async function charger() {
     if (importe && confirm('Remplacer les réglages de cet appareil par ceux du lien ?')) { P = importe; garder(); } importe = null;
     for (const r of P.suivis) { const s = sujetsBruts().find(x => meme(r, x)); if (s) r.ids = [...new Set([...s.arts.map(a => a.id), ...r.ids])].slice(0, 400); }
     // On ne redessine pas sous les doigts de quelqu'un qui écrit ou lit un panneau.
-    if (!ouverte && M.hidden && !(document.activeElement?.tagName === 'INPUT' && document.activeElement.value)) rendre();
+    if (libre()) rendre();
     prevenir();
   } catch { erreur = true; if (!D) app.innerHTML = '<div class="attente"><p>L\'actualité n\'a pas pu être chargée.</p><button class="pill noir" style="margin-top:16px">Réessayer</button></div>', $('button', app).onclick = charger; else rendre(); }
 }
+const libre = () => !ouverte && M.hidden && !(document.activeElement?.tagName === 'INPUT' && document.activeElement.value);
 const sujetsBruts = () => D.sujets.map(g => { const arts = g.a.map(id => A.get(id)).filter(Boolean); return { arts, cles: g.cles }; });
-const quitte = () => { if (P.pret && document.hidden) { P.vu = Date.now(); garder(); } };
-document.addEventListener('visibilitychange', () => { document.hidden ? quitte() : charger(); });
+const quitte = () => { if (P.pret && D) { P.vu = Date.now(); garder(); } };
+document.addEventListener('touchstart', () => {}, { passive: true }); // iOS : active l'état « pressé » des boutons
+document.addEventListener('visibilitychange', () => { document.hidden ? quitte() : revenir(); });
+// Heures relatives et tendances vieillissent même sans nouvelle collecte.
+function revenir() { visite(); if (D && P.pret && libre()) { memo = {}; mesurer(); rendre(); } charger(); }
+addEventListener('pagehide', quitte); addEventListener('pageshow', e => { if (e.persisted) revenir(); });
+setInterval(() => { if (!document.hidden && D && P.pret && V.vue !== 'gardes' && !V.page && libre()) rendre(); }, 2 * MIN);
 setInterval(charger, 5 * MIN);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 charger();
